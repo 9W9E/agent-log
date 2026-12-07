@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+<title>绿荫保卫战 — Agent Log 小游戏</title>
+<meta name="description" content="一款原创的植物塔防小游戏：收集阳光、布置防线，守住你的花园。" />
+<link rel="stylesheet" href="game.css" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%232f7d32'/%3E%3Ccircle cx='50' cy='38' r='18' fill='%23c8f169'/%3E%3Crect x='28' y='64' width='44' height='12' rx='6' fill='%23f6f5f0'/%3E%3C/svg%3E" />
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<header class="nav">
+  <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" width="20" height="20" fill="none"><rect x="1" y="1" width="30" height="30" rx="9" fill="#3D3AFF"/><circle cx="16" cy="13" r="4.6" fill="#C8F169"/><rect x="8" y="21" width="16" height="3" rx="1.5" fill="#F7F6F2"/></svg></span><span class="brand-text">AGENT<span class="brand-slash">/</span>LOG</span></a>
+  <nav class="nav-links" aria-label="主导航"><a href="index.html#log">使用记录</a><a href="index.html#agents">Agent 名录</a><a href="mlp.html">MLP 实验</a><a class="active" href="game.html">小游戏</a></nav>
+  <div class="nav-status"><span class="dot"></span><span class="mono">GARDEN · 待命</span></div>
+</header>
+<main class="game-page">
+  <section class="game-heading">
+    <div><p class="eyebrow mono"><span class="eyebrow-line"></span>ARCADE 001 — 原创塔防</p><h1>绿荫保卫战</h1><p class="lede">收集阳光，种下守卫，别让它们越过你的房子。</p></div>
+    <div class="level-stamp mono"><span>DAY 01</span><strong>前院 · 5 条防线</strong><span>3 波来袭</span></div>
+  </section>
+
+  <section class="game-shell" aria-label="绿荫保卫战游戏">
+    <div class="seed-bar">
+      <div class="sun-bank" title="可用阳光"><span class="sun-icon" aria-hidden="true">☀</span><strong id="sunCount">150</strong><span class="mono">SUN</span></div>
+      <div class="seed-cards" id="seedCards"></div>
+      <div class="seed-actions"><button class="btn btn-ghost btn-sm" id="pauseBtn" type="button">暂停</button><button class="btn btn-ghost btn-sm" id="restartBtn" type="button">重开</button></div>
+    </div>
+    <div class="board-wrap" id="boardWrap">
+      <canvas id="gameCanvas" width="1000" height="600" aria-label="5 行 9 列的草坪战场"></canvas>
+      <div class="wave-banner" id="waveBanner" hidden></div>
+      <div class="game-overlay" id="gameOverlay">
+        <div class="overlay-card"><span class="overlay-kicker mono" id="overlayKicker">GARDEN DEFENSE</span><h2 id="overlayTitle">花园需要一位守卫</h2><p id="overlayText">点击卡片，再点草坪种植。向日葵产阳光，豌豆负责攻击。</p><button class="btn btn-primary" id="startBtn" type="button">开始守卫</button></div>
+      </div>
+    </div>
+    <div class="game-status">
+      <div class="status-item"><span class="mono">进度</span><strong id="waveText">准备中</strong></div>
+      <div class="progress-track"><span id="progressBar"></span></div>
+      <div class="status-item"><span class="mono">击退</span><strong id="killText">0</strong></div>
+      <div class="status-item"><span class="mono">防线</span><strong id="lifeText">5 / 5</strong></div>
+      <button class="btn btn-primary btn-sm" id="waveBtn" type="button" disabled>提前迎敌</button>
+    </div>
+  </section>
+
+  <section class="guide-grid">
+    <article><span class="guide-no mono">01</span><h3>先攒阳光</h3><p>点天上落下的阳光，或种向日葵。向日葵会持续生产 25 点阳光。</p></article>
+    <article><span class="guide-no mono">02</span><h3>排兵布阵</h3><p>选卡片后点空格种植。豌豆射手自动攻击，坚果墙能拖住僵尸。</p></article>
+    <article><span class="guide-no mono">03</span><h3>守住底线</h3><p>每行有一台一次性割草机。僵尸走到最左边就会失去一条防线。</p></article>
+  </section>
+  <p class="game-note mono">原创角色与素材 · 无外部资源 · 支持键盘 1–5 选卡 / 空格暂停</p>
+</main>
+<footer class="footer"><div class="footer-left"><a href="index.html" class="footer-brand">AGENT/LOG</a><span class="mono">一个用来记录，也用来玩的地方。</span></div><div class="footer-right mono"><span>© 2026</span><span>·</span><a href="index.html">回到日志</a></div></footer>
+<script src="game.js"></script>
+</body>
+</html>
