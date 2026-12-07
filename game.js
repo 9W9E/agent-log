@@ -5,17 +5,21 @@
   const W = canvas.width, H = canvas.height;
   const COLS = 9, ROWS = 5, CW = 94, CH = 100, GX = 130, GY = 50;
   const TYPES = [
-    { id: "sunflower", name: "向日葵", cost: 50, hp: 180, cooldown: 2.5, key: "1" },
-    { id: "peashooter", name: "豌豆射手", cost: 100, hp: 170, cooldown: 3, key: "2" },
-    { id: "wallnut", name: "坚果墙", cost: 50, hp: 950, cooldown: 5, key: "3" },
-    { id: "frost", name: "寒冰豌豆", cost: 175, hp: 170, cooldown: 6, key: "4" },
-    { id: "cherry", name: "樱桃炸弹", cost: 150, hp: 999, cooldown: 9, key: "5" }
+    { id: "sunflower",  name: "向日葵",   cost: 50,  hp: 180, cooldown: 7,  key: "1" },
+    { id: "peashooter", name: "豌豆射手", cost: 100, hp: 170, cooldown: 7,  key: "2" },
+    { id: "wallnut",    name: "坚果墙",   cost: 50,  hp: 950, cooldown: 40, key: "3" },
+    { id: "frost",      name: "寒冰豌豆", cost: 175, hp: 170, cooldown: 7,  key: "4" },
+    { id: "repeater",   name: "双发射手", cost: 200, hp: 170, cooldown: 7,  key: "5" },
+    { id: "cherry",     name: "樱桃炸弹", cost: 150, hp: 999, cooldown: 30, key: "6" },
+    { id: "potatomine", name: "土豆地雷", cost: 50,  hp: 300, cooldown: 30, key: "7" }
   ];
+  const SHOOTERS = ["peashooter", "frost", "repeater"];
   const state = {
     running: false, paused: false, over: false, time: 0, sun: 150, wave: 0,
+    totalWaves: 10, waveDuration: 18, waveElapsed: 0,
     kills: 0, lives: 5, selected: null, shovel: false, plants: [], zombies: [], shots: [], suns: [],
-    particles: [], texts: [], mowers: Array(ROWS).fill(true), queue: [], spawnTimer: 6,
-    skyTimer: 5, waveActive: false, intermission: 0, hover: null, shake: 0,
+    particles: [], texts: [], mowers: Array(ROWS).fill(true), queue: [],
+    skyTimer: 5, waveActive: false, hover: null, shake: 0,
     readyAt: Object.fromEntries(TYPES.map(t => [t.id, 0])), bannerTimer: 0
   };
   let last = performance.now(), audio = null, raf = 0;
@@ -80,7 +84,8 @@
     if (r < 0 || r >= ROWS || c < 0 || c >= COLS || state.plants.some(p => p.row === r && p.col === c)) return false;
     const t = typeOf(state.selected);
     if (state.sun < t.cost || state.readyAt[t.id] > 0) return false;
-    const p = { type: t.id, row: r, col: c, x: cell(r, c).x, y: cell(r, c).y, hp: t.hp, maxHp: t.hp, timer: t.id === "sunflower" ? 5 : .6, born: state.time, flash: 0 };
+    const timer = t.id === "sunflower" ? 5 : t.id === "potatomine" ? 3 : t.id === "cherry" ? 0 : .6;
+    const p = { type: t.id, row: r, col: c, x: cell(r, c).x, y: cell(r, c).y, hp: t.hp, maxHp: t.hp, timer, born: state.time, flash: 0 };
     state.plants.push(p); state.sun -= t.cost; state.readyAt[t.id] = t.cooldown; state.selected = null;
     document.querySelectorAll(".seed-card").forEach(n => n.classList.remove("selected"));
     burst(p.x, p.y, "#9bcf62", 10); floatText(p.x, p.y - 30, `-${t.cost}`, "#775b16");
@@ -94,13 +99,17 @@
     state.suns.push({ x, y, targetY: falling ? 95 + Math.random() * 390 : y, life: 13, phase: Math.random() * 6, falling, dead: false });
   }
   function startGame() {
-    Object.assign(state, { running: true, paused: false, over: false, time: 0, sun: 150, wave: 0, kills: 0, lives: 5, selected: null,
+    const chosen = Number($("#waveMode .mode-btn.on")?.dataset.waves || 10);
+    const total = chosen === 20 ? 20 : 10;
+    Object.assign(state, { running: true, paused: false, over: false, time: 0, sun: 150, wave: 0,
+      totalWaves: total, waveDuration: total === 20 ? 14 : 18, waveElapsed: 0,
+      kills: 0, lives: 5, selected: null,
       plants: [], zombies: [], shots: [], suns: [], particles: [], texts: [], mowers: Array(ROWS).fill(true), queue: [],
-      spawnTimer: 7, skyTimer: 4, waveActive: false, intermission: 0, hover: null, shake: 0,
+      skyTimer: 4, waveActive: false, hover: null, shake: 0,
       readyAt: Object.fromEntries(TYPES.map(t => [t.id, 0])) });
     setShovel(false);
     $("#gameOverlay").hidden = true; $("#waveBtn").disabled = false;
-    banner("准备好阳光！"); beep(520, .12, "triangle"); updateHUD();
+    banner(`共 ${total} 波 · 准备好了就迎敌`); beep(520, .12, "triangle"); updateHUD();
   }
   function togglePause() {
     if (!state.running || state.over) return;
@@ -129,19 +138,29 @@
     if (!n) { n = document.createElement("div"); n.id = "gameToast"; n.style.cssText = "position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:#14130fe8;color:white;padding:8px 16px;border-radius:99px;font-size:.78rem;pointer-events:none;z-index:5"; $("#boardWrap").append(n); }
     n.textContent = text; n.style.opacity = "1"; clearTimeout(toast.timer); toast.timer = setTimeout(() => n.style.opacity = "0", 900);
   }
-  function startWave(early = false) {
-    if (!state.running || state.waveActive || state.over) return;
-    state.wave++; state.waveActive = true; state.queue = []; state.spawnTimer = .5;
-    const count = [0, 6, 9, 13][state.wave];
+  function buildWave(wave) {
+    // 波长机制：数量和强度随波次递增，20 波模式整体更密集
+    const count = Math.min(34, Math.round(5 + wave * 1.5 + (state.totalWaves === 20 ? wave * .45 : 0)));
+    const dur = state.waveDuration * .82;
+    const arr = [];
     for (let i = 0; i < count; i++) {
       let kind = "basic";
-      if (state.wave === 2 && i % 3 === 1) kind = "cone";
-      if (state.wave === 3 && i % 4 === 1) kind = "cone";
-      if (state.wave === 3 && i % 5 === 3) kind = "bucket";
-      state.queue.push({ at: i * (state.wave === 3 ? 1.05 : 1.35) + Math.random() * .4, row: Math.floor(Math.random() * ROWS), kind });
+      const r = Math.random();
+      if (wave >= 6 && r < .22) kind = "bucket";
+      else if (wave >= 3 && r < .5) kind = "cone";
+      arr.push({ at: (i / count) * dur + Math.random() * .5, row: Math.floor(Math.random() * ROWS), kind });
     }
+    arr.sort((a, b) => a.at - b.at);
+    return arr;
+  }
+  function startWave(early = false) {
+    if (!state.running || state.waveActive || state.over || state.wave >= state.totalWaves) return;
+    state.wave++; state.waveActive = true; state.waveElapsed = 0;
+    state.queue = buildWave(state.wave);
     if (early) state.sun += 35;
-    banner(state.wave === 3 ? "最后一波！" : `第 ${state.wave} 波来袭`); beep(220, .18, "sawtooth"); updateHUD();
+    const last = state.wave === state.totalWaves;
+    banner(last ? `最后一波 · 第 ${state.wave} 波！` : `第 ${state.wave} / ${state.totalWaves} 波来袭`);
+    beep(220, .18, "sawtooth"); updateHUD();
   }
   function spawnZombie(row, kind = "basic") {
     const stats = { basic: [110, 15], cone: [240, 13], bucket: [460, 11] }[kind];
@@ -165,21 +184,33 @@
     state.suns.forEach(s => { s.phase += dt; if (s.falling && s.y < s.targetY) s.y = Math.min(s.targetY, s.y + 38 * dt); s.life -= dt; if (s.life <= 0) s.dead = true; });
     state.suns = state.suns.filter(s => !s.dead);
     state.plants.forEach(p => {
-      p.timer -= dt; p.flash = Math.max(0, p.flash - dt);
+      if (p.type !== "potatomine") p.timer -= dt; p.flash = Math.max(0, p.flash - dt);
       if (p.type === "sunflower" && p.timer <= 0) { addSun(p.x + 12, p.y - 22, false); p.timer = 12; }
-      if ((p.type === "peashooter" || p.type === "frost") && p.timer <= 0) {
+      if (SHOOTERS.includes(p.type) && p.timer <= 0) {
         if (state.zombies.some(z => !z.dead && z.row === p.row && z.x > p.x - 10)) {
-          state.shots.push({ x: p.x + 28, y: p.y - 17, row: p.row, damage: p.type === "frost" ? 18 : 22, frost: p.type === "frost", dead: false });
-          p.timer = p.type === "frost" ? 1.75 : 1.45; p.flash = .12; beep(p.type === "frost" ? 610 : 480, .035, "square", .008);
+          const dmg = p.type === "frost" ? 18 : 22, frost = p.type === "frost";
+          state.shots.push({ x: p.x + 28, y: p.y - 17, row: p.row, damage: dmg, frost, dead: false });
+          if (p.type === "repeater") state.shots.push({ x: p.x + 16, y: p.y - 17, row: p.row, damage: dmg, frost: false, delay: .18, dead: false });
+          p.timer = p.type === "frost" ? 1.75 : p.type === "repeater" ? 1.5 : 1.45;
+          p.flash = .12; beep(p.type === "frost" ? 610 : 480, .035, "square", .008);
         } else p.timer = .15;
       }
       if (p.type === "cherry" && state.time - p.born > 1) {
         state.zombies.forEach(z => { if (Math.abs(z.row - p.row) <= 1 && Math.abs(z.x - p.x) < CW * 1.8) { z.hp -= 1200; z.flash = .2; } });
         burst(p.x, p.y, "#ff6a3d", 40); state.shake = 1.2; p.hp = 0; beep(80, .4, "sawtooth", .06);
       }
+      if (p.type === "potatomine") {
+        if (p.timer > 0) { p.timer = Math.max(0, p.timer - dt); if (p.timer === 0) beep(720, .08, "triangle"); }
+        else if (state.zombies.some(z => !z.dead && z.row === p.row && Math.abs(z.x - p.x) < 46)) {
+          state.zombies.forEach(z => { if (Math.abs(z.row - p.row) <= 1 && Math.abs(z.x - p.x) < CW * 1.3) { z.hp -= 999; z.flash = .2; } });
+          burst(p.x, p.y, "#c98b4a", 36); state.shake = .8; p.hp = 0; beep(95, .3, "sawtooth", .05);
+          floatText(p.x, p.y - 28, "轰！", "#8a5a2b");
+        }
+      }
     });
     state.plants = state.plants.filter(p => p.hp > 0);
     state.shots.forEach(s => {
+      if (s.delay > 0) { s.delay -= dt; return; }
       s.x += 320 * dt;
       const hit = state.zombies.filter(z => !z.dead && z.row === s.row && Math.abs(z.x - s.x) < 22).sort((a, b) => a.x - b.x)[0];
       if (hit) { hit.hp -= s.damage; hit.flash = .12; if (s.frost) hit.slow = 4; s.dead = true; burst(s.x, s.y, s.frost ? "#8fe5ff" : "#b6e46d", 4); }
@@ -206,31 +237,30 @@
     state.texts.forEach(t => { t.y -= 32 * dt; t.life -= dt; }); state.texts = state.texts.filter(t => t.life > 0);
 
     if (state.waveActive) {
-      state.spawnTimer -= dt;
-      while (state.queue.length && state.queue[0].at <= state.waveActiveAt + state.time) { const q = state.queue.shift(); spawnZombie(q.row, q.kind); }
-      if (!state.queue.length && !state.zombies.length) {
-        state.waveActive = false;
-        if (state.wave >= 3) { updateHUD(); endGame(true); return; }
-        state.intermission = 9; state.sun += 50; banner("本波清空 · +50 阳光");
+      state.waveElapsed += dt;
+      while (state.queue.length && state.queue[0].at <= state.waveElapsed) { const q = state.queue.shift(); spawnZombie(q.row, q.kind); }
+      const queueDone = state.queue.length === 0;
+      if (state.wave >= state.totalWaves) {
+        // 最后一波：全部出场后清场即胜利（不等时间）
+        if (queueDone && state.zombies.length === 0) { state.waveActive = false; updateHUD(); endGame(true); return; }
+      } else if (queueDone && state.waveElapsed >= state.waveDuration) {
+        // 波长到点即进入下一波，无需等上一波死完
+        state.waveActive = false; startWave();
       }
-    } else if (state.wave > 0 && state.intermission > 0) {
-      state.intermission -= dt; if (state.intermission <= 0) startWave();
     }
     updateHUD();
   }
-  // queue timing is relative to wave start, kept separate to avoid pausing jumps
-  const originalStartWave = startWave;
-  startWave = function(early = false) { state.waveActiveAt = state.time; originalStartWave(early); };
 
   function updateHUD() {
     $("#sunCount").textContent = state.sun;
     $("#killText").textContent = state.kills;
     $("#lifeText").textContent = `${state.lives} / 5`;
-    $("#waveText").textContent = state.wave === 0 ? "准备中" : state.waveActive ? `第 ${state.wave} / 3 波` : state.wave >= 3 ? "已完成" : `休整 ${Math.ceil(state.intermission)}s`;
-    const total = [0, 6, 15, 28][state.wave], prev = [0, 0, 6, 15][state.wave];
-    $("#progressBar").style.width = `${state.wave === 0 ? 0 : Math.min(100, (prev + Math.max(0, total - prev - state.zombies.length - state.queue.length)) / 28 * 100)}%`;
-    $("#waveBtn").disabled = state.waveActive || state.over || !state.running || state.wave >= 3;
-    $("#waveBtn").textContent = state.wave === 0 ? "提前迎敌 +35" : state.waveActive ? "交战中" : "下一波";
+    $("#waveText").textContent = state.wave === 0 ? "准备中" : state.waveActive ? `第 ${state.wave} / ${state.totalWaves} 波` : (state.wave >= state.totalWaves ? "已完成" : `第 ${state.wave} / ${state.totalWaves} 波`);
+    const perWave = 100 / state.totalWaves;
+    const inWave = state.waveActive ? Math.min(1, state.waveElapsed / state.waveDuration) : (state.wave >= state.totalWaves && state.over ? 1 : 0);
+    $("#progressBar").style.width = `${Math.min(100, (state.wave - (state.waveActive ? 1 : 0) + inWave) * perWave)}%`;
+    $("#waveBtn").disabled = state.over || !state.running;
+    $("#waveBtn").textContent = state.wave >= state.totalWaves ? "最终波" : "提前迎敌 +35";
     document.querySelectorAll(".seed-card").forEach(n => {
       const t = typeOf(n.dataset.type); n.classList.toggle("poor", state.sun < t.cost || state.readyAt[t.id] > 0);
       n.title = `${t.name} · ${t.cost} 阳光${state.readyAt[t.id] > 0 ? " · 冷却 " + Math.ceil(state.readyAt[t.id]) + "s" : ""}`;
@@ -260,15 +290,27 @@
       g.strokeStyle = "#3d7d35"; g.lineWidth = 3; g.beginPath(); g.moveTo(-10, -8); g.quadraticCurveTo(0, -35, 13, -12); g.moveTo(10, -7); g.quadraticCurveTo(9, -29, 13, -12); g.stroke();
       ellipse(g, 17, -24, 10, 5, "#6eb84d"); ellipse(g, -12, 7, 19, 20, "#d83d38", "#8f2425"); ellipse(g, 13, 9, 19, 20, "#ed5148", "#8f2425");
       ellipse(g, -17, 0, 3, 4, "#2b1717"); ellipse(g, -7, 0, 3, 4, "#2b1717"); ellipse(g, 8, 2, 3, 4, "#2b1717"); ellipse(g, 18, 2, 3, 4, "#2b1717");
+    } else if (p.type === "potatomine") {
+      const armed = !icon && p.timer <= 0;
+      ellipse(g, 0, 20, 27, 11, "#8b6438", "#5e4326");
+      ellipse(g, 0, 14, 22, 10, "#a97c46", "#7a5730");
+      ellipse(g, 0, 8, 15, 13, armed ? "#d94b3a" : "#8c8f86", armed ? "#7a241b" : "#5a5d55");
+      if (armed) { ellipse(g, -4, 4, 3, 4, "#ffe08a"); ellipse(g, 5, 6, 3, 4, "#ffe08a"); g.fillStyle = "#ffd23d"; g.beginPath(); g.arc(0, -6, 4, 0, Math.PI * 2); g.fill(); }
+      else { g.strokeStyle = "#5a5d55"; g.lineWidth = 2; g.beginPath(); g.moveTo(-5, 6); g.lineTo(5, 10); g.moveTo(5, 6); g.lineTo(-5, 10); g.stroke(); }
     } else {
-      const frost = p.type === "frost";
+      const frost = p.type === "frost", dual = p.type === "repeater";
       g.strokeStyle = "#3e843e"; g.lineWidth = 7; g.beginPath(); g.moveTo(0, 22); g.lineTo(0, 35); g.stroke();
       ellipse(g, -14, 30, 13, 6, frost ? "#65b9a0" : "#73b84f"); ellipse(g, 14, 27, 13, 6, frost ? "#7bcdb3" : "#84c95c");
-      ellipse(g, -4, -5, 24, 22, frost ? "#8de1ed" : "#78bf4f", frost ? "#3b94ad" : "#3b7734");
-      ellipse(g, 12, -7, 14, 13, frost ? "#a4ecf4" : "#91d266");
-      ellipse(g, 14, -12, 6, 8, frost ? "#c6f7ff" : "#b5e78b"); ellipse(g, 16, -12, 3, 5, "#23351d");
-      g.strokeStyle = frost ? "#3b94ad" : "#3b7734"; g.lineWidth = 5; g.beginPath(); g.moveTo(15, 0); g.lineTo(29, 0); g.stroke();
-      ellipse(g, 29, 0, 7, 9, frost ? "#b4f0fa" : "#9bd873", frost ? "#3b94ad" : "#3b7734");
+      ellipse(g, -4, -5, 24, 22, frost ? "#8de1ed" : dual ? "#6fae46" : "#78bf4f", frost ? "#3b94ad" : dual ? "#35682c" : "#3b7734");
+      ellipse(g, 12, -7, 14, 13, frost ? "#a4ecf4" : dual ? "#8cc961" : "#91d266");
+      ellipse(g, 14, -12, 6, 8, frost ? "#c6f7ff" : dual ? "#b6e788" : "#b5e78b"); ellipse(g, 16, -12, 3, 5, "#23351d");
+      g.strokeStyle = frost ? "#3b94ad" : dual ? "#35682c" : "#3b7734"; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(15, -3); g.lineTo(30, -3); g.stroke();
+      if (dual) { g.beginPath(); g.moveTo(15, 5); g.lineTo(30, 5); g.stroke(); }
+      g.lineWidth = 3; g.beginPath(); g.moveTo(18, -3); g.lineTo(33, -3); g.stroke();
+      if (dual) { g.beginPath(); g.moveTo(18, 5); g.lineTo(33, 5); g.stroke(); }
+      ellipse(g, 34, -3, 7, 8, frost ? "#b4f0fa" : dual ? "#a5dd77" : "#9bd873", frost ? "#3b94ad" : dual ? "#35682c" : "#3b7734");
+      if (dual) ellipse(g, 34, 5, 6, 7, "#a5dd77", "#35682c");
     }
     g.restore();
     if (!icon && p.hp < p.maxHp * .65) {
@@ -373,6 +415,12 @@
     plantAt(r, c);
   });
   $("#startBtn").onclick = startGame;
+  document.querySelectorAll("#waveMode .mode-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#waveMode .mode-btn").forEach(b => b.classList.toggle("on", b === btn));
+      beep(480, .04);
+    });
+  });
   $("#pauseBtn").addEventListener("click", togglePause);
   $("#restartBtn").addEventListener("click", () => { if (state.running && !confirm("确定重新开始本局吗？")) return; startGame(); });
   $("#waveBtn").addEventListener("click", () => startWave(true));
@@ -387,5 +435,5 @@
   makeCards(); updateHUD(); raf = requestAnimationFrame(frame);
 
   // Test hooks are available only with ?test; no cheat controls in normal play.
-  if (/[?&]test/.test(location.search)) window.__garden = { state, startGame, startWave, spawnZombie, addSun, plantAt, selectPlant, removePlant, setShovel, update, collectSun, TYPES };
+  if (/[?&]test/.test(location.search)) window.__garden = { state, startGame, startWave, spawnZombie, addSun, plantAt, selectPlant, removePlant, setShovel, update, collectSun, TYPES, buildWave };
 })();
