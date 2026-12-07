@@ -5,15 +5,15 @@
   const W = canvas.width, H = canvas.height;
   const COLS = 9, ROWS = 5, CW = 94, CH = 100, GX = 130, GY = 50;
   const TYPES = [
-    { id: "sunflower", name: "向日葵", cost: 50, hp: 180, cooldown: 4, key: "1" },
-    { id: "peashooter", name: "豌豆射手", cost: 100, hp: 170, cooldown: 4, key: "2" },
-    { id: "wallnut", name: "坚果墙", cost: 50, hp: 950, cooldown: 9, key: "3" },
-    { id: "frost", name: "寒冰豌豆", cost: 175, hp: 170, cooldown: 9, key: "4" },
-    { id: "cherry", name: "樱桃炸弹", cost: 150, hp: 999, cooldown: 18, key: "5" }
+    { id: "sunflower", name: "向日葵", cost: 50, hp: 180, cooldown: 2.5, key: "1" },
+    { id: "peashooter", name: "豌豆射手", cost: 100, hp: 170, cooldown: 3, key: "2" },
+    { id: "wallnut", name: "坚果墙", cost: 50, hp: 950, cooldown: 5, key: "3" },
+    { id: "frost", name: "寒冰豌豆", cost: 175, hp: 170, cooldown: 6, key: "4" },
+    { id: "cherry", name: "樱桃炸弹", cost: 150, hp: 999, cooldown: 9, key: "5" }
   ];
   const state = {
     running: false, paused: false, over: false, time: 0, sun: 150, wave: 0,
-    kills: 0, lives: 5, selected: null, plants: [], zombies: [], shots: [], suns: [],
+    kills: 0, lives: 5, selected: null, shovel: false, plants: [], zombies: [], shots: [], suns: [],
     particles: [], texts: [], mowers: Array(ROWS).fill(true), queue: [], spawnTimer: 6,
     skyTimer: 5, waveActive: false, intermission: 0, hover: null, shake: 0,
     readyAt: Object.fromEntries(TYPES.map(t => [t.id, 0])), bannerTimer: 0
@@ -55,19 +55,33 @@
   function selectPlant(id) {
     if (!state.running || state.paused || state.over) return;
     const t = typeOf(id);
-    if (state.readyAt[id] > state.time) { toast("还在冷却"); return; }
+    if (state.readyAt[id] > 0) { toast("还在冷却"); return; }
     if (state.sun < t.cost) { toast("阳光不够"); beep(160, .08, "square"); return; }
+    setShovel(false);
     state.selected = state.selected === id ? null : id;
     document.querySelectorAll(".seed-card").forEach(n => n.classList.toggle("selected", n.dataset.type === state.selected));
     beep(560, .04);
+  }
+  function setShovel(on) {
+    state.shovel = on;
+    if (on) { state.selected = null; document.querySelectorAll(".seed-card").forEach(n => n.classList.remove("selected")); }
+    $("#shovelBtn").classList.toggle("on", on);
+  }
+  function removePlant(r, c) {
+    if (!state.running || state.paused || state.over || !state.shovel) return false;
+    const p = state.plants.find(p => p.row === r && p.col === c);
+    if (!p) return false;
+    state.plants = state.plants.filter(q => q !== p);
+    burst(p.x, p.y, "#c98b4a", 10); floatText(p.x, p.y - 26, "铲除", "#8a5a2b");
+    beep(200, .1, "triangle"); setShovel(false); updateHUD(); return true;
   }
   function plantAt(r, c) {
     if (!state.running || state.paused || state.over || !state.selected) return false;
     if (r < 0 || r >= ROWS || c < 0 || c >= COLS || state.plants.some(p => p.row === r && p.col === c)) return false;
     const t = typeOf(state.selected);
-    if (state.sun < t.cost || state.readyAt[t.id] > state.time) return false;
+    if (state.sun < t.cost || state.readyAt[t.id] > 0) return false;
     const p = { type: t.id, row: r, col: c, x: cell(r, c).x, y: cell(r, c).y, hp: t.hp, maxHp: t.hp, timer: t.id === "sunflower" ? 5 : .6, born: state.time, flash: 0 };
-    state.plants.push(p); state.sun -= t.cost; state.readyAt[t.id] = state.time + t.cooldown; state.selected = null;
+    state.plants.push(p); state.sun -= t.cost; state.readyAt[t.id] = t.cooldown; state.selected = null;
     document.querySelectorAll(".seed-card").forEach(n => n.classList.remove("selected"));
     burst(p.x, p.y, "#9bcf62", 10); floatText(p.x, p.y - 30, `-${t.cost}`, "#775b16");
     beep(330, .08, "triangle"); updateHUD(); return true;
@@ -84,6 +98,7 @@
       plants: [], zombies: [], shots: [], suns: [], particles: [], texts: [], mowers: Array(ROWS).fill(true), queue: [],
       spawnTimer: 7, skyTimer: 4, waveActive: false, intermission: 0, hover: null, shake: 0,
       readyAt: Object.fromEntries(TYPES.map(t => [t.id, 0])) });
+    setShovel(false);
     $("#gameOverlay").hidden = true; $("#waveBtn").disabled = false;
     banner("准备好阳光！"); beep(520, .12, "triangle"); updateHUD();
   }
@@ -99,7 +114,7 @@
     $("#startBtn").onclick = action; $("#gameOverlay").hidden = false;
   }
   function endGame(win) {
-    state.over = true; state.running = false; state.selected = null;
+    state.over = true; state.running = false; state.selected = null; setShovel(false);
     const best = Number(localStorage.getItem("gardenBest") || 0);
     if (win) localStorage.setItem("gardenBest", String(Math.max(best, state.kills)));
     showOverlay(win ? "GARDEN SAVED" : "GAME OVER", win ? "花园守住了！" : "防线被突破了", win ? `你击退了 ${state.kills} 只僵尸。试试更紧凑的阵型，再挑战一次吧。` : `本轮击退 ${state.kills} 只。多种向日葵，记得用坚果墙拖住它们。`, "再玩一局", startGame);
@@ -139,7 +154,12 @@
 
   function update(dt) {
     state.time += dt; state.shake = Math.max(0, state.shake - dt * 15);
-    TYPES.forEach(t => { if (state.readyAt[t.id] > 0) state.readyAt[t.id] = Math.max(0, state.readyAt[t.id] - dt); });
+    TYPES.forEach(t => {
+      if (state.readyAt[t.id] > 0) {
+        state.readyAt[t.id] = Math.max(0, state.readyAt[t.id] - dt);
+        if (state.readyAt[t.id] < 1e-6) state.readyAt[t.id] = 0;
+      }
+    });
     state.skyTimer -= dt;
     if (state.skyTimer <= 0) { addSun(180 + Math.random() * 760, -30, true); state.skyTimer = 7 + Math.random() * 3; }
     state.suns.forEach(s => { s.phase += dt; if (s.falling && s.y < s.targetY) s.y = Math.min(s.targetY, s.y + 38 * dt); s.life -= dt; if (s.life <= 0) s.dead = true; });
@@ -315,6 +335,12 @@
       ctx.strokeStyle = valid ? "#f7ffe0" : "#e54b3b"; ctx.lineWidth = 2; ctx.strokeRect(GX + c * CW + 2, GY + r * CH + 2, CW - 4, CH - 4);
       ctx.globalAlpha = .5; const pos = cell(r, c); drawPlant(ctx, { type: state.selected, x: pos.x, y: pos.y, hp: 1, maxHp: 1, born: -99 }, state.time, true); ctx.globalAlpha = 1;
     }
+    if (state.hover && state.shovel) {
+      const { r, c } = state.hover, target = state.plants.find(p => p.row === r && p.col === c);
+      ctx.fillStyle = target ? "#ff6a3d55" : "#ffffff18"; ctx.fillRect(GX + c * CW, GY + r * CH, CW, CH);
+      ctx.strokeStyle = target ? "#ff6a3d" : "#ffffff88"; ctx.lineWidth = 2; ctx.strokeRect(GX + c * CW + 2, GY + r * CH + 2, CW - 4, CH - 4);
+      if (target) { ctx.strokeStyle = "#ff6a3d"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(target.x - 22, target.y - 22); ctx.lineTo(target.x + 22, target.y + 22); ctx.moveTo(target.x + 22, target.y - 22); ctx.lineTo(target.x - 22, target.y + 22); ctx.stroke(); }
+    }
     const actors = [...state.plants.map(p => ({ y: p.y, draw: () => drawPlant(ctx, p, state.time) })), ...state.zombies.map(z => ({ y: z.y, draw: () => drawZombie(ctx, z) }))].sort((a, b) => a.y - b.y);
     actors.forEach(a => a.draw());
     state.shots.forEach(s => { ellipse(ctx, s.x, s.y, 7, 7, s.frost ? "#a9edff" : "#a8df68", s.frost ? "#4c9bb5" : "#56863b"); });
@@ -341,21 +367,25 @@
   canvas.addEventListener("pointerdown", e => {
     e.preventDefault(); beep(520, .02); const p = pointFromEvent(e);
     const sun = state.suns.filter(s => distance(s, p) < 33).sort((a, b) => distance(a, p) - distance(b, p))[0];
-    if (sun) { collectSun(sun); return; }
-    const c = Math.floor((p.x - GX) / CW), r = Math.floor((p.y - GY) / CH); plantAt(r, c);
+    if (sun && !state.shovel) { collectSun(sun); return; }
+    const c = Math.floor((p.x - GX) / CW), r = Math.floor((p.y - GY) / CH);
+    if (state.shovel) { removePlant(r, c); return; }
+    plantAt(r, c);
   });
   $("#startBtn").onclick = startGame;
   $("#pauseBtn").addEventListener("click", togglePause);
   $("#restartBtn").addEventListener("click", () => { if (state.running && !confirm("确定重新开始本局吗？")) return; startGame(); });
   $("#waveBtn").addEventListener("click", () => startWave(true));
+  $("#shovelBtn").addEventListener("click", () => { if (!state.running || state.paused || state.over) return; setShovel(!state.shovel); beep(420, .05); });
   document.addEventListener("keydown", e => {
     if (e.code === "Space") { e.preventDefault(); togglePause(); }
     const t = TYPES.find(t => t.key === e.key); if (t) selectPlant(t.id);
-    if (e.key === "Escape") state.selected = null;
+    if (e.key.toLowerCase() === "x") { if (state.running && !state.paused && !state.over) { setShovel(!state.shovel); beep(420, .05); } }
+    if (e.key === "Escape") { state.selected = null; setShovel(false); }
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden && state.running && !state.paused) togglePause(); });
   makeCards(); updateHUD(); raf = requestAnimationFrame(frame);
 
   // Test hooks are available only with ?test; no cheat controls in normal play.
-  if (/[?&]test/.test(location.search)) window.__garden = { state, startGame, startWave, spawnZombie, addSun, plantAt, selectPlant, update, collectSun, TYPES };
+  if (/[?&]test/.test(location.search)) window.__garden = { state, startGame, startWave, spawnZombie, addSun, plantAt, selectPlant, removePlant, setShovel, update, collectSun, TYPES };
 })();
