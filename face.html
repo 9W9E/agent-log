@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+<title>人脸比对 — Agent Log</title>
+<meta name="description" content="上传两张照片，在本地判断是不是同一个人。图片不上传服务器。" />
+<link rel="stylesheet" href="face.css" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%233D3AFF'/%3E%3Cellipse cx='50' cy='44' rx='20' ry='26' fill='none' stroke='%23C8F169' stroke-width='7'/%3E%3Ccircle cx='42' cy='40' r='4' fill='%23F7F6F2'/%3E%3Ccircle cx='58' cy='40' r='4' fill='%23F7F6F2'/%3E%3Cpath d='M40 56q10 8 20 0' fill='none' stroke='%23F7F6F2' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E" />
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<header class="nav">
+  <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" width="20" height="20" fill="none"><rect x="1" y="1" width="30" height="30" rx="9" fill="#3D3AFF"/><circle cx="16" cy="13" r="4.6" fill="#C8F169"/><rect x="8" y="21" width="16" height="3" rx="1.5" fill="#F7F6F2"/></svg></span><span class="brand-text">AGENT<span class="brand-slash">/</span>LOG</span></a>
+  <nav class="nav-links" aria-label="主导航"><a href="index.html#log">使用记录</a><a href="index.html#agents">Agent 名录</a><a href="mlp.html">MLP 实验</a><a href="game.html">小游戏</a><a class="active" href="face.html">人脸比对</a></nav>
+  <div class="nav-status"><span class="dot"></span><span class="mono">VISION · 待命</span></div>
+</header>
+
+<main class="face-page">
+  <section class="face-heading">
+    <div>
+      <p class="eyebrow mono"><span class="eyebrow-line"></span>VISION 001 — 人脸比对</p>
+      <h1>这是同一个人吗？</h1>
+      <p class="lede">上传两张照片，在浏览器本地提取面部特征并比对。图片不会离开你的设备。</p>
+    </div>
+    <div class="privacy-stamp mono"><span>LOCAL ONLY</span><strong>不上传 · 不留存</strong><span>离线可用</span></div>
+  </section>
+
+  <div class="model-bar" id="modelBar">
+    <span class="model-spinner" id="modelSpinner" aria-hidden="true"></span>
+    <span class="mono" id="modelText">正在加载本地模型…</span>
+    <button class="btn btn-ghost btn-sm" id="modelRetry" type="button" hidden>重试</button>
+  </div>
+
+  <section class="compare-grid" aria-label="人脸比对工作区">
+    <article class="drop-card" id="dropA" data-slot="a">
+      <div class="drop-head"><span class="slot-tag mono">A</span><span class="drop-title">第一张照片</span><button class="clear-btn" id="clearA" type="button" hidden aria-label="清除第一张照片">✕</button></div>
+      <div class="drop-zone" id="zoneA" tabindex="0" role="button" aria-label="点击或拖拽上传第一张照片">
+        <div class="drop-placeholder" id="phA">
+          <svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="7" y="10" width="34" height="28" rx="5" stroke-dasharray="4 4"/><circle cx="19" cy="21" r="4"/><path d="M12 33l9-9 6 6 5-5 5 8"/><path d="M24 6v6M21 9h6"/></svg>
+          <p>点击选择 · 拖拽 · 或粘贴</p>
+          <span class="mono">JPG / PNG / WEBP</span>
+        </div>
+        <canvas id="canvasA" hidden></canvas>
+      </div>
+      <p class="drop-status mono" id="statusA">等待图片</p>
+    </article>
+
+    <div class="vs-mark mono" aria-hidden="true">VS</div>
+
+    <article class="drop-card" id="dropB" data-slot="b">
+      <div class="drop-head"><span class="slot-tag mono">B</span><span class="drop-title">第二张照片</span><button class="clear-btn" id="clearB" type="button" hidden aria-label="清除第二张照片">✕</button></div>
+      <div class="drop-zone" id="zoneB" tabindex="0" role="button" aria-label="点击或拖拽上传第二张照片">
+        <div class="drop-placeholder" id="phB">
+          <svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="7" y="10" width="34" height="28" rx="5" stroke-dasharray="4 4"/><circle cx="19" cy="21" r="4"/><path d="M12 33l9-9 6 6 5-5 5 8"/><path d="M24 6v6M21 9h6"/></svg>
+          <p>点击选择 · 拖拽 · 或粘贴</p>
+          <span class="mono">JPG / PNG / WEBP</span>
+        </div>
+        <canvas id="canvasB" hidden></canvas>
+      </div>
+      <p class="drop-status mono" id="statusB">等待图片</p>
+    </article>
+  </section>
+
+  <input type="file" id="filePicker" accept="image/*" hidden />
+
+  <section class="result-panel" id="resultPanel" hidden>
+    <div class="result-main">
+      <div class="verdict" id="verdict">
+        <span class="verdict-icon" id="verdictIcon" aria-hidden="true">?</span>
+        <div><p class="mono verdict-kicker">比对结果</p><h2 id="verdictTitle">等待比对</h2><p class="verdict-sub" id="verdictSub"></p></div>
+      </div>
+      <div class="score-block">
+        <div class="score-top"><span class="mono">相似度</span><strong id="scoreValue">—</strong></div>
+        <div class="score-track"><span class="score-fill" id="scoreFill"></span><span class="score-mark" id="scoreMark" title="判定线"></span></div>
+        <div class="score-meta"><span class="mono">判定线 50%</span><span class="mono">距离 <b id="distValue">—</b></span></div>
+      </div>
+    </div>
+    <div class="threshold-row">
+      <label class="mono" for="threshold">判定阈值 <b id="thresholdValue">0.60</b></label>
+      <input type="range" id="threshold" min="0.30" max="0.90" step="0.01" value="0.60" />
+      <span class="threshold-hint">调低更严格（更难判为同一人），调高更宽松</span>
+    </div>
+  </section>
+
+  <section class="notes-grid">
+    <article><span class="note-no mono">01</span><h3>全部在本地完成</h3><p>模型文件随页面一起加载，图片只在你的浏览器里计算。不上传、不存档、刷新即清空。</p></article>
+    <article><span class="note-no mono">02</span><h3>比对的是面部特征</h3><p>检测人脸后提取 128 维特征向量，用欧氏距离衡量两张脸的接近程度，距离越小越可能是同一人。</p></article>
+    <article><span class="note-no mono">03</span><h3>结果仅供参考</h3><p>光线、角度、遮挡、年龄都会影响结果。相似度落在判定线附近时请谨慎看待，别用作身份凭证。</p></article>
+  </section>
+  <p class="face-note mono">本地推理 · 无外部请求 · 模型约 7.7MB 首次加载后浏览器会缓存</p>
+</main>
+<footer class="footer"><div class="footer-left"><a href="index.html" class="footer-brand">AGENT/LOG</a><span class="mono">一个用来记录，也用来看的地方。</span></div><div class="footer-right mono"><span>© 2026</span><span>·</span><a href="index.html">回到日志</a></div></footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="face.js"></script>
+</body>
+</html>
